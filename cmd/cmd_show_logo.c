@@ -1,6 +1,7 @@
 /*
  * Whisplay boot logo display for Raspberry Pi family.
  * Auto-detects SoC and uses direct register access for SPI + GPIO.
+ * Whisplay Plus uses the Linux DSI drivers, so leave its GPIOs alone.
  *
  * Supported platforms:
  *   - BCM2837 (Pi 3, Zero 2W) - native BCM SPI + GPIO
@@ -16,6 +17,7 @@
 #include <bmp_layout.h>
 #include <command.h>
 #include <env.h>
+#include <fdtdec.h>
 #include <linux/delay.h>
 #include <malloc.h>
 #include <mapmem.h>
@@ -503,6 +505,39 @@ static int hw_init_peripherals(void)
 	return 0;
 }
 
+static bool has_whisplay_plus_panel(void)
+{
+	ulong addr = env_get_hex("fdt_addr", 0);
+	const void *fdt;
+	int node = -1;
+	bool found = false;
+
+	if (!addr)
+		addr = env_get_hex("gpu_fdt_addr", 0);
+	if (!addr)
+		return false;
+
+	fdt = map_sysmem(addr, 0);
+	if (fdt_check_header(fdt))
+		goto out;
+
+	while ((node = fdt_node_offset_by_compatible(
+			fdt, node, "pisugar,st7701p-480x640")) >= 0) {
+		int parent = node;
+
+		while (parent > 0 && fdtdec_get_is_enabled(fdt, parent))
+			parent = fdt_parent_offset(fdt, parent);
+		if (parent == 0) {
+			found = true;
+			break;
+		}
+	}
+
+out:
+	unmap_sysmem(fdt);
+	return found;
+}
+
 /* ===== Main command ===== */
 int custom_show_logo(struct cmd_tbl *cmdtp, int flag, int argc,
 		     char *const argv[])
@@ -511,6 +546,7 @@ int custom_show_logo(struct cmd_tbl *cmdtp, int flag, int argc,
 	ulong t0 = get_timer(0);
 
 	env_set("whisplay_show_logo_marker", "1");
+	env_set("whisplay_plus", NULL);
 	whisplay_mark_ms("whisplay_t_start", t0);
 
 	platform = detect_platform();
@@ -532,6 +568,10 @@ int custom_show_logo(struct cmd_tbl *cmdtp, int flag, int argc,
 	if (platform == PLATFORM_UNKNOWN)
 		return CMD_RET_SUCCESS;
 
+	if (has_whisplay_plus_panel()) {
+		env_set("whisplay_plus", "1");
+		return CMD_RET_SUCCESS;
+	}
 	if (platform == PLATFORM_BCM2712) {
 		run_command("pci enum", 0);
 		env_set("whisplay_pci_enum_marker", "1");
@@ -646,4 +686,4 @@ out:
 }
 
 U_BOOT_CMD(show_logo, 1, 1, custom_show_logo, "Show Whisplay boot logo",
-	   "Display logo on SPI LCD; auto-detects Pi model, skips if unsupported or no BMP");
+	   "Display logo on SPI LCD; skips Whisplay Plus and unsupported models");

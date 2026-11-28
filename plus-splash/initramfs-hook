@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+case "${1:-}" in
+    prereqs) exit 0 ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+# Pi OS images can carry several kernels. Only change initramfs images
+# for kernels with the Whisplay Plus panel module installed.
+if ! modinfo -k "$version" st7701p_pisugar >/dev/null 2>&1; then
+    exit 0
+fi
+
+force_load st7701p_pisugar
+for module in vc4 drm-rp1-dsi; do
+    if modinfo -k "$version" "$module" >/dev/null 2>&1; then
+        force_load "$module"
+    fi
+done

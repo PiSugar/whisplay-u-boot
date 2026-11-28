@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Whisplay Plus
+Description=Whisplay logo on a black background
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/whisplay-plus
+ScriptFile=/usr/share/plymouth/themes/whisplay-plus/whisplay-plus.script

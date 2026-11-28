@@ -1,6 +1,6 @@
 # Whisplay U-Boot
 
-Custom U-Boot build for [Whisplay HAT](https://github.com/PiSugar/Whisplay) that displays the boot logo on the SPI LCD during early boot, before the Linux kernel starts.
+Custom Raspberry Pi U-Boot build with boot logos for the [Whisplay HAT](https://github.com/PiSugar/Whisplay) SPI LCD and the [Whisplay Hat+](https://github.com/PiSugar/whisplay-plus) MIPI DSI LCD.
 
 ## Supported Hardware
 
@@ -14,10 +14,10 @@ Custom U-Boot build for [Whisplay HAT](https://github.com/PiSugar/Whisplay) that
 ## What It Does
 
 1. Pi firmware loads U-Boot instead of the kernel directly
-2. U-Boot displays `logo_lcd_240_280_rgb565.bmp` generated from `img/logo.png` on the Whisplay SPI LCD (ST7789, 240×280)
-3. U-Boot then boots the Linux kernel normally
+2. On Whisplay HAT, U-Boot displays `logo_lcd_240_280_rgb565.bmp` on the ST7789 SPI LCD (240×280) before starting Linux.
+3. On Whisplay Hat+, U-Boot detects the enabled ST7701P panel in the firmware device tree and skips SPI logo and GPIO initialization. It boots Raspberry Pi OS with `initramfs8` (Pi 3/4) or `initramfs_2712` (Pi 5/CM5). The Linux DSI drivers and Plymouth display the logo during initramfs, before the desktop starts.
 
-If the generated BMP file is not present on the boot partition, U-Boot skips logo display entirely — no GPIO or SPI pins are touched, and boot proceeds normally.
+The BMP is optional for the SPI LCD. The Whisplay Hat+ splash uses its own PNG bundled into the initramfs.
 
 ## Building
 
@@ -83,7 +83,26 @@ uart_2ndstage=1
 kernel=u-boot-whisplay-rpi-arm64.bin
 ```
 
-3. Reboot. The logo should appear within ~500ms of power-on (Pi 3/4/Zero2W).
+3. Reboot to see the SPI logo. For Whisplay Hat+, install the DSI splash below.
+
+### Whisplay Hat+ DSI Splash
+
+On 64-bit Raspberry Pi OS, install the Whisplay Hat+ display driver and its
+device tree overlay before setting up the splash. Install a U-Boot binary built
+from this checkout using the manual steps above. The BMP copy is optional for
+Whisplay Hat+.
+
+```bash
+sudo apt-get install plymouth plymouth-themes initramfs-tools
+sudo bash plus-splash/install.sh
+sudo reboot
+```
+
+The installer selects the Whisplay Plus Plymouth theme and rebuilds the running
+kernel's initramfs with the ST7701P panel module and the available Raspberry Pi
+DSI drivers. It adds `quiet splash plymouth.ignore-serial-consoles` to
+`cmdline.txt`. The 200-pixel-wide white Whisplay logo is centered on the black
+480×640 screen. Plymouth can also draw the theme on connected HDMI displays.
 
 ## Boot Logo
 
@@ -97,7 +116,7 @@ checked in as `img/logo_lcd_240_280_rgb565.bmp`.
 
 ## How It Works
 
-- Based on **U-Boot v2024.04** (first version with confirmed Pi 5 support)
+- Based on Xen Troops' **rpi5-2024.04-xt** branch of U-Boot
 - Uses **direct SPI register access** (no U-Boot DM/DTS dependency) for maximum reliability
 - Auto-detects SoC via ARM MIDR register:
   - Cortex-A53 (0xD03) → BCM2837 (peripheral base `0x3F000000`)
@@ -142,7 +161,7 @@ Remove or comment out the `kernel=` and `uart_2ndstage=` lines in `/boot/firmwar
 
 ## Known Issues
 
-- **Pi 5/CM5**: Boot takes ~10s longer due to `pci enum` timeout in PREBOOT.
+- **Pi 5/CM5 with Whisplay HAT**: Boot can take ~10s longer due to the `pci enum` timeout in PREBOOT.
 
 ## License
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-UBOOT_VERSION="${UBOOT_VERSION:-v2024.04}"
-UBOOT_REPO="${UBOOT_REPO:-https://github.com/u-boot/u-boot.git}"
+UBOOT_VERSION="${UBOOT_VERSION:-rpi5-2024.04-xt}"
+UBOOT_REPO="${UBOOT_REPO:-https://github.com/xen-troops/u-boot.git}"
 CROSS_COMPILE="${CROSS_COMPILE-aarch64-linux-gnu-}"
 JOBS="${JOBS:-$(nproc)}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
